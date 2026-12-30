@@ -1,0 +1,86 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no" />
+  <title>Block Bay Obby</title>
+  <style>
+    html,body{margin:0;width:100%;height:100%;overflow:hidden;touch-action:none;font-family:Arial,Helvetica,sans-serif;background:#67baf2}*{box-sizing:border-box}.wrap{position:relative;width:100%;height:100%;overflow:hidden}canvas{display:block;width:100%;height:100%}
+    .hud{position:absolute;inset:0;pointer-events:none}.topbar{position:absolute;top:16px;left:16px;right:16px;display:flex;justify-content:space-between;align-items:flex-start}.brand{display:flex;gap:9px;align-items:center;background:rgba(18,35,66,.82);color:white;border:3px solid rgba(255,255,255,.9);border-radius:12px;padding:8px 12px;box-shadow:0 5px 0 rgba(0,0,0,.18);font-weight:900}.logo{width:28px;height:28px;background:#fff;color:#3e75d3;display:grid;place-items:center;clip-path:polygon(18% 0,82% 0,100% 18%,100% 82%,82% 100%,18% 100%,0 82%,0 18%);font-size:15px}.stats{display:flex;gap:8px}.stat{min-width:92px;background:rgba(18,35,66,.82);border:3px solid rgba(255,255,255,.9);border-radius:12px;color:white;padding:8px 12px;box-shadow:0 5px 0 rgba(0,0,0,.18);font-weight:900;text-align:center}.stat b{color:#ffe44d}
+    .level{position:absolute;left:50%;bottom:20px;transform:translateX(-50%);background:rgba(18,35,66,.78);color:white;border-radius:11px;padding:7px 14px;font-weight:900}.joystick{position:absolute;left:24px;bottom:24px;width:122px;height:122px;border-radius:50%;background:rgba(255,255,255,.18);border:3px solid rgba(255,255,255,.55);pointer-events:auto;display:none}.knob{position:absolute;width:58px;height:58px;border-radius:50%;left:29px;top:29px;background:rgba(255,255,255,.78);border:3px solid white;box-shadow:0 4px 12px rgba(0,0,0,.2)}.jump{position:absolute;right:28px;bottom:32px;width:82px;height:82px;border-radius:50%;background:rgba(255,215,79,.86);border:4px solid white;color:#7a4c00;font-size:14px;font-weight:900;pointer-events:auto;display:none}.jump:active{transform:scale(.92)}
+    .banner{position:absolute;left:50%;top:86px;transform:translateX(-50%);background:#1f3263;color:white;border:3px solid white;border-radius:12px;padding:9px 18px;font-size:19px;font-weight:900;opacity:0;transition:.25s}.banner.show{opacity:1}.crosshair{position:absolute;left:50%;top:50%;width:5px;height:5px;border-radius:50%;background:white;box-shadow:0 0 0 2px rgba(0,0,0,.25)}
+    .start{position:absolute;inset:0;display:grid;place-items:center;background:linear-gradient(rgba(77,168,229,.25),rgba(77,168,229,.55));pointer-events:auto}.card{width:min(390px,calc(100% - 36px));background:#eef6ff;border:5px solid white;border-radius:18px;text-align:center;padding:24px 22px 20px;box-shadow:0 12px 0 rgba(31,67,110,.25),0 18px 50px rgba(31,67,110,.28)}.card h1{margin:4px 0 2px;font-size:38px;line-height:1;color:#24559a;text-shadow:0 3px white}.card p{color:#56708e;font-weight:bold;margin:10px 0 18px}.play{border:0;border-radius:12px;background:#55ba46;color:white;width:100%;padding:14px;font-size:23px;font-weight:900;box-shadow:0 6px 0 #348d31;cursor:pointer}.play:active{transform:translateY(4px);box-shadow:0 2px 0 #348d31}.tip{margin-top:13px;font-size:12px;color:#6d8299;font-weight:bold}
+    @media(pointer:coarse){.joystick,.jump{display:block}.level{bottom:18px}.topbar{top:10px}.brand{font-size:13px}.stat{min-width:72px;font-size:13px;padding:7px}.crosshair{display:none}}
+  </style>
+</head>
+<body>
+<div class="wrap" id="wrap"><canvas id="game"></canvas>
+  <div class="hud">
+    <div class="topbar"><div class="brand"><span class="logo">B</span> BLOCK BAY</div><div class="stats"><div class="stat">STAGE <b id="stage">1/5</b></div><div class="stat">COINS <b id="coins">0</b></div></div></div>
+    <div class="crosshair"></div><div class="banner" id="banner">CHECKPOINT!</div><div class="level" id="level">COAST 1</div>
+    <div class="joystick" id="joy"><div class="knob" id="knob"></div></div><button class="jump" id="jump">JUMP</button>
+  </div>
+  <div class="start" id="start"><div class="card"><div style="font-size:38px">🏝️</div><h1>BLOCK BAY</h1><p>Race to the sky lighthouse!</p><button class="play" id="play">PLAY</button><div class="tip">WASD / ARROWS · SPACE TO JUMP · MOUSE TO LOOK</div></div></div>
+</div>
+<script type="module">
+import * as THREE from 'https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js';
+const canvas=document.getElementById('game'),wrap=document.getElementById('wrap');
+const renderer=new THREE.WebGLRenderer({canvas,antialias:true});renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
+const scene=new THREE.Scene();scene.background=new THREE.Color('#75c4f3');scene.fog=new THREE.Fog('#75c4f3',55,115);
+const camera=new THREE.PerspectiveCamera(70,1,.1,200);camera.rotation.order='YXZ';
+scene.add(new THREE.HemisphereLight('#dff5ff','#66834c',2));const sun=new THREE.DirectionalLight('#fff6cf',2.4);sun.position.set(-25,40,20);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);sun.shadow.camera.left=sun.shadow.camera.bottom=-35;sun.shadow.camera.right=sun.shadow.camera.top=35;scene.add(sun);
+const mat=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.78});
+const box=(x,y,z,c,group=scene)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(x,y,z),mat(c));m.castShadow=m.receiveShadow=true;group.add(m);return m};
+// island and course
+box(38,.8,38,'#73ba55');box(38,.45,38,'#e9d79b').position.y=-.55;
+for(let i=0;i<35;i++){let x=(Math.random()-.5)*36,z=(Math.random()-.5)*36;if(Math.abs(x)<7&&Math.abs(z)<7)continue;box(.25,.2,.25,i%3?'#5fac46':'#91cb62').position.set(x,.1,z)}
+const course=[];const stages=[
+ {x:-11,z:-11,y:.7},{x:-6,z:-11,y:.7},{x:-1,z:-9,y:1.6},{x:5,z:-10,y:2.5},{x:10,z:-7,y:3.4},
+ {x:10,z:-1,y:4.3},{x:7,z:5,y:5.2},{x:1,z:7,y:6.1},{x:-5,z:5,y:7},{x:-9,z:9,y:8},
+ {x:-3,z:12,y:9},{x:4,z:12,y:10},{x:11,z:11,y:11}
+];
+stages.forEach((p,i)=>{const b=box(i%3===0?5:4,.55,i%3===0?4:5,i<5?'#f2a44a':i<9?'#50b7ef':'#7dcf55');b.position.set(p.x,p.y,p.z);course.push(b)});
+// lighthouse destination
+box(6,1,6,'#ffffff').position.set(11,11.55,11);box(4.2,5,4.2,'#f1eee1').position.set(11,14.2,11);box(4.8,.7,4.8,'#ef4d4d').position.set(11,16.55,11);const roof=box(5.5,1.2,5.5,'#ef4d4d');roof.position.set(11,17.55,11);roof.rotation.y=Math.PI/4;
+// palms and scenery
+function palm(x,z){const trunk=box(.65,4.8,.65,'#9a693d');trunk.position.set(x,2.4,z);for(let i=0;i<6;i++){const leaf=box(2.8,.18,.8,'#2f9d55');leaf.position.set(x,z,4.8);leaf.position.y=5;leaf.rotation.y=i*Math.PI/3;leaf.rotation.z=.55}}
+palm(-15,-14);palm(15,-14);palm(-15,15);
+// coins
+const coins=[];function addCoin(x,y,z){const g=new THREE.TorusGeometry(.38,.12,8,16);g.rotateY(Math.PI/2);const m=new THREE.Mesh(g,new THREE.MeshStandardMaterial({color:'#ffd43b',metalness:.65,roughness:.25,emissive:'#9e6b00',emissiveIntensity:.15}));m.position.set(x,y,z);m.castShadow=true;scene.add(m);coins.push(m)}
+stages.forEach((p,i)=>{if(i%2===0)addCoin(p.x,p.y+1.25,p.z)});
+// player
+const player=new THREE.Group();const body=box(1.05,1.35,1.05,'#eecb43',player);body.position.y=1.65;const head=box(.95,.95,.95,'#ffd9a3',player);head.position.y=2.8;const leg1=box(.42,.9,.48,'#326cb3',player);leg1.position.set(-.28,.45,.0);const leg2=leg1.clone();leg2.position.x=.28;player.add(leg2);const arm1=box(.38,1.15,.38,'#ffd9a3',player);arm1.position.set(-.75,1.7,0);const arm2=arm1.clone();arm2.position.x=.75;player.add(arm2);scene.add(player);player.position.set(-11,.7,-5);
+let pos=new THREE.Vector3(-11,.7,-5),vel=new THREE.Vector3(),yaw=0,pitch=-.18,grounded=true,stage=1,coinCount=0,started=false,won=false;
+function resize(){const w=wrap.clientWidth,h=wrap.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.updateProjectionMatrix()}addEventListener('resize',resize);resize();
+const keys={};addEventListener('keydown',e=>{keys[e.code]=true;if(e.code==='Space')jump()});addEventListener('keyup',e=>keys[e.code]=false);
+canvas.addEventListener('mousedown',()=>{if(started&&matchMedia('(pointer:fine)').matches)canvas.requestPointerLock?.()});document.addEventListener('mousemove',e=>{if(document.pointerLockElement===canvas){yaw-=e.movementX*.0025;pitch-=e.movementY*.0020;pitch=Math.max(-.65,Math.min(.35,pitch)}});
+function jump(){if(started&&!won&&grounded){vel.y=8.2;grounded=false}}
+// touch joystick
+let joyId=null,joyVec={x:0,y:0};const joy=document.getElementById('joy'),knob=document.getElementById('knob');joy.addEventListener('pointerdown',e=>{joyId=e.pointerId;joy.setPointerCapture(e.pointerId);moveJoy(e)});joy.addEventListener('pointermove',e=>{if(e.pointerId===joyId)moveJoy(e)});function endJoy(e){if(e.pointerId===joyId){joyId=null;joyVec.x=joyVec.y=0;knob.style.transform='translate(0,0)'}}joy.addEventListener('pointerup',endJoy);joy.addEventListener('pointercancel',endJoy);function moveJoy(e){const r=joy.getBoundingRect(),cx=r.left+r.width/2,cy=r.top+r.height/2;let dx=e.clientX-cx,dy=e.clientY-cy;const d=Math.hypot(dx,dy),m=38;if(d>m){dx*=m/d;dy*=m/d}knob.style.transform=`translate(${dx}px,${dy}px)`;joyVec.x=dx/m;joyVec.y=-dy/m}
+document.getElementById('jump').addEventListener('pointerdown',jump);
+let tx=0,ty=0,touchLook=false;canvas.addEventListener('pointerdown',e=>{if(matchMedia('(pointer:coarse)').matches){touchLook=true;tx=e.clientX;ty=e.clientY}});canvas.addEventListener('pointermove',e=>{if(touchLook&&e.pointerType==='touch'){yaw-= (e.clientX-tx)*.006;pitch-= (e.clientY-ty)*.004;pitch=Math.max(-.65,Math.min(.35,pitch));tx=e.clientX;ty=e.clientY}});canvas.addEventListener('pointerup',()=>touchLook=false);
+document.getElementById('play').onclick=()=>{document.getElementById('start').style.display='none';started=true};
+const clock=new THREE.Clock();let walk=0;
+function update(dt){
+ coins.forEach(c=>{c.rotation.z+=dt*2;if(pos.distanceTo(c.position)<1.1){c.visible=false;coinCount++;document.getElementById('coins').textContent=coinCount}});
+ if(!started)return;
+ let ix=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+joyVec.x,iz=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)+joyVec.y;
+ const len=Math.hypot(ix,iz);if(len>1){ix/=len;iz/=len}if(len>.05)walk+=dt*10;
+ const forward=new THREE.Vector3(-Math.sin(yaw),0,-Math.cos(yaw));const right=new THREE.Vector3(Math.cos(yaw),0,-Math.sin(yaw));const move=forward.multiplyScalar(iz).add(right.multiplyScalar(ix));vel.x=move.x*6.2;vel.z=move.z*6.2;
+ vel.y-=19*dt;pos.addScaledVector(vel,dt);
+ let floor=-1;
+ if(pos.x>-19&&pos.x<19&&pos.z>-19&&pos.z<19&&pos.y<1.1)floor=.4;
+ for(const b of course){const p=b.position,g=new THREE.Box3().setFromObject(b);if(pos.x>g.min.x-.45&&pos.x<g.max.x+.45&&pos.z>g.min.z-.45&&pos.z<g.max.z+.45&&pos.y>=g.min.y-.1&&pos.y<=g.max.y+1.1){floor=Math.max(floor,g.max.y)}}
+ if(pos.y<=floor+.55){pos.y=floor+.55;vel.y=0;grounded=true}else grounded=false;
+ if(pos.y<-12){pos.set(-11,.7,-5);vel.set(0,0,0);showBanner('TRY AGAIN')}
+ player.position.copy(pos);player.rotation.y=yaw+Math.PI;
+ arm1.rotation.x=walk>0?Math.sin(walk)*.55:0;arm2.rotation.x=walk>0?-Math.sin(walk)*.55:0;leg1.rotation.x=walk>0?-Math.sin(walk)*.55:0;leg2.rotation.x=walk>0?Math.sin(walk)*.55:0;
+ // stage detection
+ let best=1;stages.forEach((p,i)=>{if(pos.distanceTo(new THREE.Vector3(p.x,p.y+.6,p.z))<3.2)best=i+1});best=Math.max(stage,Math.min(5,Math.ceil(best/3)));if(best!==stage){stage=best;document.getElementById('stage').textContent=stage+'/5';document.getElementById('level').textContent=['COAST 1','SUNSET 2','SKY 3','LANTERN 4','LIGHTHOUSE 5'][stage-1];showBanner('CHECKPOINT!')}
+ if(pos.x>8&&pos.x<14&&pos.z>8&&pos.z<14&&pos.y>10&&!won){won=true;showBanner('YOU WIN! 🏆');vel.set(0,0,0)}
+}
+function showBanner(t){const el=document.getElementById('banner');el.textContent=t;el.classList.add('show');clearTimeout(showBanner.timer);showBanner.timer=setTimeout(()=>el.classList.remove('show'),1400)}
+function animate(){requestAnimationFrame(animate);const dt=Math.min(clock.getDelta(),.033);update(dt);const target=pos.clone().add(new THREE.Vector3(0,2.35,0));const dist=8.5;camera.position.set(target.x-Math.sin(yaw)*dist*Math.cos(pitch),target.y-dist*Math.sin(pitch),target.z-Math.cos(yaw)*dist*Math.cos(pitch));camera.lookAt(target);renderer.render(scene,camera)}animate();
+</script>
+</body>
+</html>
